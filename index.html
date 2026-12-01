@@ -1,0 +1,429 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  >
+
+  <title>Unity Web Player | PKgame</title>
+
+  <link rel="shortcut icon" href="TemplateData/favicon.ico">
+  <link rel="stylesheet" href="TemplateData/style.css">
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #000;
+    }
+
+    /* Unity全体の表示領域 */
+    #unity-container,
+    #unity-container.unity-desktop,
+    #unity-container.unity-mobile {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      height: 100dvh !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      transform: none !important;
+      overflow: hidden;
+      background: #000;
+    }
+
+    /* フルスクリーン領域 */
+    #unity-fullscreen-container,
+    .unity-mobile #unity-fullscreen-container {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      transform: none !important;
+      overflow: hidden;
+      background: #000;
+    }
+
+    /* ゲーム画面 */
+    #unity-canvas,
+    #unity-canvas.unity-mobile {
+      display: block !important;
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #000;
+      touch-action: none;
+      outline: none;
+    }
+
+    /* 読み込み画面 */
+    #unity-loading-container {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* ローディングバー */
+    #unity-loading-bar {
+      position: relative !important;
+      top: auto !important;
+      left: auto !important;
+      transform: none !important;
+      display: block !important;
+    }
+
+    /* 警告・エラー表示 */
+    #unity-warning {
+      position: absolute !important;
+      top: 10px !important;
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      z-index: 100;
+      max-width: 90%;
+      text-align: center;
+      overflow-wrap: anywhere;
+      display: none;
+    }
+
+    /* フッター非表示 */
+    #unity-footer {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="unity-container" class="unity-desktop">
+
+    <div id="unity-fullscreen-container">
+
+      <canvas
+        id="unity-canvas"
+        width="960"
+        height="600"
+        tabindex="-1">
+      </canvas>
+
+      <div id="unity-loading-container">
+
+        <div id="unity-loading-bar">
+
+          <div id="unity-logo"></div>
+
+          <div id="unity-progress-bar-empty">
+            <div id="unity-progress-bar-full"></div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <div id="unity-warning"></div>
+
+    <div id="unity-footer">
+      <div id="unity-logo-title-footer"></div>
+      <div id="unity-fullscreen-button"></div>
+      <div id="unity-build-title">PKgame</div>
+    </div>
+
+  </div>
+
+  <script>
+    "use strict";
+
+    const canvas =
+      document.querySelector("#unity-canvas");
+
+    const unityContainer =
+      document.querySelector("#unity-container");
+
+    const fullscreenContainer =
+      document.querySelector("#unity-fullscreen-container");
+
+    const loadingContainer =
+      document.querySelector("#unity-loading-container");
+
+    const progressBarFull =
+      document.querySelector("#unity-progress-bar-full");
+
+    const warningBanner =
+      document.querySelector("#unity-warning");
+
+
+    // 画面サイズ自動調整
+    function resizeUnityGame() {
+
+      canvas.style.setProperty(
+        "width",
+        "100%",
+        "important"
+      );
+
+      canvas.style.setProperty(
+        "height",
+        "100%",
+        "important"
+      );
+
+      fullscreenContainer.style.setProperty(
+        "width",
+        "100%",
+        "important"
+      );
+
+      fullscreenContainer.style.setProperty(
+        "height",
+        "100%",
+        "important"
+      );
+
+    }
+
+
+    // ブラウザサイズ変更
+    window.addEventListener(
+      "resize",
+      resizeUnityGame
+    );
+
+
+    // 画面回転
+    window.addEventListener(
+      "orientationchange",
+      resizeUnityGame
+    );
+
+
+    // スマホブラウザの表示領域変更
+    if (window.visualViewport) {
+
+      window.visualViewport.addEventListener(
+        "resize",
+        resizeUnityGame
+      );
+
+    }
+
+    resizeUnityGame();
+
+
+    // Unity警告・エラー表示
+    function unityShowBanner(msg, type) {
+
+      function updateBannerVisibility() {
+
+        warningBanner.style.display =
+          warningBanner.children.length
+            ? "block"
+            : "none";
+
+      }
+
+      const div = document.createElement("div");
+
+      div.textContent = msg;
+
+      warningBanner.appendChild(div);
+
+      if (type === "error") {
+
+        div.style.cssText =
+          "background:red;color:white;padding:10px;";
+
+      } else {
+
+        if (type === "warning") {
+
+          div.style.cssText =
+            "background:yellow;color:black;padding:10px;";
+
+        }
+
+        setTimeout(() => {
+
+          if (div.parentNode) {
+            div.remove();
+          }
+
+          updateBannerVisibility();
+
+        }, 5000);
+
+      }
+
+      updateBannerVisibility();
+
+    }
+
+
+    // Unity WebGLビルド設定
+    const buildUrl = "Build";
+
+    const loaderUrl =
+      buildUrl + "/PKgame.loader.js";
+
+    const config = {
+
+      arguments: [],
+
+      dataUrl:
+        buildUrl + "/PKgame.data.unityweb",
+
+      frameworkUrl:
+        buildUrl + "/PKgame.framework.js.unityweb",
+
+      codeUrl:
+        buildUrl + "/PKgame.wasm.unityweb",
+
+      streamingAssetsUrl: "StreamingAssets",
+
+      fullscreenElementID:
+        "unity-fullscreen-container",
+
+      companyName: "DefaultCompany",
+
+      productName: "PKgame",
+
+      productVersion: "1.0",
+
+      showBanner: unityShowBanner
+
+    };
+
+
+    // 描画解像度はUnity標準設定を維持
+    // devicePixelRatioの制限なし
+    // matchWebGLToCanvasSizeの変更なし
+
+
+    // スマホ・タブレット判定
+    const isMobile =
+      /iPhone|iPad|iPod|Android/i.test(
+        navigator.userAgent
+      ) ||
+      (
+        navigator.platform === "MacIntel" &&
+        navigator.maxTouchPoints > 1
+      );
+
+    if (isMobile) {
+
+      unityContainer.className = "unity-mobile";
+
+      canvas.className = "unity-mobile";
+
+    }
+
+
+    // 読み込み画面表示
+    loadingContainer.style.display = "flex";
+
+
+    // Unity読み込み
+    const script = document.createElement("script");
+
+    script.src = loaderUrl;
+
+    script.onload = () => {
+
+      createUnityInstance(
+
+        canvas,
+
+        config,
+
+        (progress) => {
+
+          progressBarFull.style.width =
+            (100 * progress) + "%";
+
+        }
+
+      ).then((unityInstance) => {
+
+        loadingContainer.style.display = "none";
+
+        resizeUnityGame();
+
+        const fullscreenButton =
+          document.querySelector("#unity-fullscreen-button");
+
+        if (fullscreenButton) {
+
+          fullscreenButton.onclick = () => {
+
+            unityInstance.SetFullscreen(1);
+
+          };
+
+        }
+
+        document.addEventListener(
+          "fullscreenchange",
+          resizeUnityGame
+        );
+
+      }).catch((message) => {
+
+        loadingContainer.style.display = "none";
+
+        unityShowBanner(
+          String(message),
+          "error"
+        );
+
+      });
+
+    };
+
+
+    // 読み込み失敗時
+    script.onerror = () => {
+
+      loadingContainer.style.display = "none";
+
+      unityShowBanner(
+        "Unityの読み込みに失敗しました。",
+        "error"
+      );
+
+    };
+
+    document.body.appendChild(script);
+
+  </script>
+
+</body>
+</html>
